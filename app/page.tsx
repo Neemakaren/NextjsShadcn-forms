@@ -1,65 +1,313 @@
-import Image from "next/image";
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import z from "zod";
+import { PROJECT_STATUSES, projectSchema } from "@/schemas/project";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { createProject } from "@/actions/project";
+import { toast } from "sonner";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSeparator,
+  FieldSet,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { XIcon } from "lucide-react";
+import { FormInput } from "@/components/form";
 
 export default function Home() {
+  const form = useForm<z.infer<typeof projectSchema>>({
+    defaultValues: {
+      name: "",
+      description: "",
+      status: "draft" as const,
+      notifications: {
+        email: false,
+        push: false,
+        sms: false,
+      },
+      users: [{ email: "" }],
+    },
+    resolver: zodResolver(projectSchema),
+  });
+
+  const {
+    fields: users,
+    append: addUser,
+    remove: removeUser,
+  } = useFieldArray({
+    control: form.control,
+    name: "users",
+  });
+
+  async function onSubmit(data: z.infer<typeof projectSchema>) {
+    const res = await createProject(data);
+
+    if (res.success) {
+      form.reset();
+      toast.success("Project created successfully!", {
+        description: JSON.stringify(data, null, 2),
+        className: "whitespace-pre-wrap font-mono",
+      });
+    } else {
+      toast.error("Failed to create project.");
+    }
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="container px-4 mx-auto my-6">
+      <form className="" onSubmit={form.handleSubmit(onSubmit)}>
+        <FieldGroup>
+          <FormInput control={form.control} name="name" label="name"/>
+          {/* <Controller
+            control={form.control}
+            name="name"
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor={field.name}>Name</FieldLabel>
+                <Input
+                  {...field}
+                  id={field.name}
+                  aria-invalid={fieldState.invalid}
+                />
+                {fieldState.invalid && (
+                  <FieldError errors={[fieldState.error]} />
+                )}
+              </Field>
+            )}
+          /> */}
+
+          <Controller
+            name="status"
+            control={form.control}
+            render={({ field: { onChange, ...field }, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel htmlFor={field.name}>Status</FieldLabel>
+                <Select {...field} onValueChange={onChange}>
+                  <SelectTrigger
+                    aria-invalid={fieldState.invalid}
+                    onBlur={field.onBlur}
+                    id={field.name}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PROJECT_STATUSES.map((status) => (
+                      <SelectItem key={status} value={status}>
+                        {status}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {fieldState.invalid && (
+                  <FieldError errors={[fieldState.error]} />
+                )}
+              </Field>
+            )}
+          />
+
+          <Controller
+            name="description"
+            control={form.control}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldContent>
+                  <FieldLabel htmlFor={field.name}>Description</FieldLabel>
+                  <FieldDescription>
+                    Be as detailed as possible
+                  </FieldDescription>
+                </FieldContent>
+                <Textarea
+                  {...field}
+                  id={field.name}
+                  aria-invalid={fieldState.invalid}
+                />
+                {fieldState.invalid && (
+                  <FieldError errors={[fieldState.error]} />
+                )}
+              </Field>
+            )}
+          />
+          <FieldSet>
+            <FieldContent>
+              <FieldLegend>Notifications</FieldLegend>
+              <FieldDescription>
+                Select how you would like to receive notifications.
+              </FieldDescription>
+            </FieldContent>
+            <FieldGroup data-slot="checkbox-group">
+              <Controller
+                name="notifications.email"
+                control={form.control}
+                render={({
+                  field: { value, onChange, ...field },
+                  fieldState,
+                }) => (
+                  <Field
+                    orientation="horizontal"
+                    data-invalid={fieldState.invalid}
+                  >
+                    <Checkbox
+                      {...field}
+                      id={field.name}
+                      onCheckedChange={onChange}
+                      checked={value}
+                      aria-invalid={fieldState.invalid}
+                    />
+                    <FieldLabel htmlFor={field.name} className="font-normal">
+                      Email
+                    </FieldLabel>
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
+                  </Field>
+                )}
+              />
+              <Controller
+                name="notifications.sms"
+                control={form.control}
+                render={({
+                  field: { value, onChange, ...field },
+                  fieldState,
+                }) => (
+                  <Field
+                    orientation="horizontal"
+                    data-invalid={fieldState.invalid}
+                  >
+                    <Checkbox
+                      {...field}
+                      id={field.name}
+                      onCheckedChange={onChange}
+                      checked={value}
+                      aria-invalid={fieldState.invalid}
+                    />
+                    <FieldLabel htmlFor={field.name} className="font-normal">
+                      Text
+                    </FieldLabel>
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
+                  </Field>
+                )}
+              />
+              <Controller
+                name="notifications.push"
+                control={form.control}
+                render={({
+                  field: { value, onChange, ...field },
+                  fieldState,
+                }) => (
+                  <Field
+                    orientation="horizontal"
+                    data-invalid={fieldState.invalid}
+                  >
+                    <Checkbox
+                      {...field}
+                      id={field.name}
+                      onCheckedChange={onChange}
+                      checked={value}
+                      aria-invalid={fieldState.invalid}
+                    />
+                    <FieldLabel htmlFor={field.name} className="font-normal">
+                      In App
+                    </FieldLabel>
+                    {fieldState.invalid && (
+                      <FieldError errors={[fieldState.error]} />
+                    )}
+                  </Field>
+                )}
+              />
+            </FieldGroup>
+          </FieldSet>
+
+          <FieldSeparator />
+
+          <FieldSet>
+            <div className="flex justify-between gap-2 items-center">
+              <FieldContent>
+                <FieldLegend variant="label" className="mb-0">
+                  User Email Addresses
+                </FieldLegend>
+                <FieldDescription>
+                  Add up to 5 users to this project (including yourself).
+                </FieldDescription>
+                {form.formState.errors.users?.root && (
+                  <FieldError errors={[form.formState.errors.users.root]} />
+                )}
+              </FieldContent>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => addUser({ email: "" })}
+              >
+                Add User
+              </Button>
+            </div>
+            <FieldGroup>
+              {users.map((user, index) => (
+                <Controller
+                  key={user.id}
+                  name={`users.${index}.email`}
+                  control={form.control}
+                  render={({ field, fieldState }) => (
+                    <Field
+                      orientation="horizontal"
+                      data-invalid={fieldState.invalid}
+                    >
+                      <FieldContent>
+                        <InputGroup>
+                          <InputGroupInput
+                            {...field}
+                            id={`${field.name}-${index}`}
+                            aria-invalid={fieldState.invalid}
+                            aria-label={`User ${index + 1} email`}
+                            type="email"
+                          />
+                          {users.length > 1 && (
+                            <InputGroupAddon align="inline-end">
+                              <InputGroupButton
+                                type="button"
+                                variant="ghost"
+                                size="icon-xs"
+                                onClick={() => removeUser(index)}
+                                aria-label={`Remove User ${index + 1}`}
+                              >
+                                <XIcon />
+                              </InputGroupButton>
+                            </InputGroupAddon>
+                          )}
+                        </InputGroup>
+                        {fieldState.invalid && (
+                          <FieldError errors={[fieldState.error]} />
+                        )}
+                      </FieldContent>
+                    </Field>
+                  )}
+                />
+              ))}
+            </FieldGroup>
+          </FieldSet>
+          <Button>create</Button>
+        </FieldGroup>
+      </form>
     </div>
   );
 }
